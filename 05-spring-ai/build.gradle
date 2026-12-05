@@ -24,6 +24,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'com.h2database:h2'
 
     implementation platform("org.springframework.ai:spring-ai-bom:2.0.0-M4")
     implementation 'org.springframework.ai:spring-ai-starter-model-openai'
@@ -38,4 +39,22 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty 'spring.profiles.active', 'test'
+    exclude '**/*IT.class'
+}
+
+tasks.register('aiEvaluation', Test) {
+    description = 'Runs opt-in paid OpenAI evaluation against an isolated H2 database.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    include '**/AssistantEvaluationIT.class'
+    systemProperty 'spring.profiles.active', 'evaluation'
+    systemProperty 'assistant.evaluation.flowOnly', providers.gradleProperty('flowOnly').getOrElse('false')
+    onlyIf {
+        if (!System.getenv('OPENAI_API_KEY')) throw new GradleException('Configure OPENAI_API_KEY para avaliar a IA.')
+        true
+    }
+    outputs.upToDateWhen { false }
 }
